@@ -1,106 +1,86 @@
-# Verses-API
+# Verses API
 
-Verses-API is a simple web service that allows users to fetch bible verses using
-query parameters of a book, chapter, and verse of the 1995 NASB translation.
-The project is implemented using Python, Express.js, and MySQL.
+A small read-only API for Bible verses, built with TypeScript, Express and
+SQLite. It currently serves the 1995 New American Standard Bible (`nasb95`).
 
-### TODO/Future Progress
+## Getting started
 
-- [x] Inject Verses into MySQL
-- [x] Create simple GET route and DB connection
-- [x] Add feature: Rate Limiting
-- [x] Clean up request to use query instead of path params (https://apidog.com/articles/http-request-parameters-guide/)
-- [x] Add feature: API keys (instead of OAuth)
-      (https://blog.logrocket.com/understanding-api-key-authentication-node-js/)
-      (https://blog.dreamfactory.com/how-to-secure-rest-apis-api-keys-vs-oauth/)
-- [x] Add feature: Passages by chapter
-- [x] Fix Bug: verses in database are inaccurate due to "--" bug
-- [ ] Do some initial metrics on performance
-- [ ] Fix Bug: optimize verifyKey to not go through all entries
-- [ ] HTTPS instead of HTTP (https://www.ibm.com/docs/en/integration-bus/10.0?topic=apis-securing-rest-api-by-using-https)
-- [ ] Get Passage for Book
-- [ ] Refactor Rate limiting to handle by key (https://kinsta.com/knowledgebase/api-rate-limit/#:~:text=One%20of%20the%20ways%20to,requests%20are%20throttled%20or%20denied.
-      https://kinsta.com/knowledgebase/api-rate-limit/#:~:text=One%20of%20the%20ways%20to,requests%20are%20throttled%20or%20denied.)
-- [ ] Deploy MySQL database (https://www.youtube.com/watch?v=lwOsI8LtVEQ, https://www.youtube.com/watch?v=uEVmD6n8Il0)
-- [ ] Deploy vanilla API (https://codedamn.com/news/application-programming-interface/host-your-api)
-- [ ] Create Proxy Server (handle caching, load balancing, rate limiting, and hide api keys) (https://konghq.com/learning-center/api-management/what-is-an-api-proxy)
-- [ ] Deploy Proxy Server
-- [ ] Refactor Vanilla API to handle passages, chapters, versions, and Refactor DB structure to allow for tables for each book/version, etc
+Requires Node 24 or later.
 
-# Example Usage
-
-### Info Request:
-
-```
-http://localhost:3000/api/bible/info
+```sh
+npm install
+npm run db:build   # builds data/bible.db from data/*.txt
+npm start          # http://localhost:3000
 ```
 
-### Info Response:
+| Command             | What it does                       |
+| ------------------- | ---------------------------------- |
+| `npm run dev`       | Start and restart on file changes  |
+| `npm test`          | Run the tests                      |
+| `npm run typecheck` | Check types                        |
 
+With Docker:
+
+```sh
+docker build -t verses-api .
+docker run -p 3000:3000 verses-api
 ```
+
+## Endpoints
+
+| Endpoint                                     | Returns                              |
+| -------------------------------------------- | ------------------------------------ |
+| `GET /v1/translations`                       | Available translations               |
+| `GET /v1/:translation/books`                 | Books in order, with chapter counts  |
+| `GET /v1/:translation/:book/:chapter`        | A whole chapter                      |
+| `GET /v1/:translation/:book/:chapter/:verses` | A verse (`28`) or range (`28-30`)   |
+| `GET /health`                                | Health check, not rate limited       |
+
+Book names ignore case, spaces and hyphens, and common abbreviations work:
+`1-john`, `1 John` and `1jn` are the same book.
+
+```sh
+curl http://localhost:3000/v1/nasb95/hebrews/1/1
+```
+
+```json
 {
-    "result": {
-        "number_of_books": 66,
-        "book_info": [
-            {
-                "book_name": "1-chronicles",
-                "number_of_chapters": 29
-            },
-            {
-                "book_name": "1-corinthians",
-                "number_of_chapters": 16
-            },
-            {
-                "book_name": "1-john",
-                "number_of_chapters": 5
-            },
-            ...
-        ]
+  "reference": "Hebrews 1:1",
+  "translation": "nasb95",
+  "book": "hebrews",
+  "chapter": 1,
+  "verses": [
+    {
+      "verse": 1,
+      "text": "God, after He spoke long ago to the fathers in the prophets in many portions and in many ways,"
     }
+  ],
+  "copyright": "New American Standard Bible®, Copyright © 1960, 1971, 1977, 1995 by The Lockman Foundation. All rights reserved."
 }
 ```
 
-### Verse Request:
+A range that runs past the end of a chapter is cut short, and `reference` shows
+what was returned. Errors look like `{ "error": "..." }`, with status 400 for
+malformed input, 404 for anything that doesn't exist and 429 when rate limited.
 
-```
-http://localhost:3333/api/bible/find?book=hebrews&chap=1&verse=1
-```
+## Configuration
 
-### Verse Response:
+Set these as environment variables or in `.env` (see `.env.example`).
 
-```
-{
-    "result": {
-        "type": "verse",
-        "description": "hebrews 1:1",
-        "text": [
-            "God, after He spoke long ago to the fathers in the prophets in many portions and in many ways,"
-        ]
-    }
-}
-```
+| Variable                | Default         | Notes                                          |
+| ----------------------- | --------------- | ---------------------------------------------- |
+| `PORT`                  | `3000`          |                                                |
+| `RATE_LIMIT_PER_MINUTE` | `60`            | Per IP address                                 |
+| `TRUST_PROXY_HOPS`      | `0`             | Number of reverse proxies in front of the app  |
+| `DATABASE_PATH`         | `data/bible.db` |                                                |
 
-### Chapter Request
+## Adding a translation
 
-```
-http://localhost:3333/api/bible/find?book=romans&chap=1
-```
+1. Add the text to `data/`, one verse per line: `<text> -- <book> <chapter>:<verse>`.
+2. List it in `scripts/build-db.ts`.
+3. Run `npm run db:build` and restart the server.
 
-### Chapter Response
+## Copyright
 
-```
-{
-    "result": {
-        "type": "chapter",
-        "description": "romans 1",
-        "text": [
-            "Paul, a bond-servant of Christ Jesus, called as an apostle, set apart for the gospel of God,",
-            "which He promised beforehand through His prophets in the holy Scriptures,",
-            "concerning His Son, who was born of a descendant of David according to the flesh,",
-            "who was declared the Son of God with power by the resurrection from the dead, according to the Spirit of holiness, Jesus Christ our Lord,",
-            "through whom we have received grace and apostleship to bring about the obedience of faith among all the Gentiles for His name's sake,",
-            ...
-        ]
-    }
-}
-```
+The NASB text is copyrighted by [The Lockman Foundation](https://www.lockman.org).
+Check their permissions policy before deploying this publicly.
