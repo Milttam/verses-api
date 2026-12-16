@@ -5,7 +5,8 @@ const auth = require('../middlewares/index.js');
 
 /* GET operation */
 
-router.get('/find', auth.verifyKey, bibleController.getPassage);
+//router.get('/find', auth.verifyKey, bibleController.getPassage);
+router.get('/find', bibleController.getPassage)
 
 router.get('/info', bibleController.getInfo);
 
