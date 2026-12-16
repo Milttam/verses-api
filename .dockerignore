@@ -1,0 +1,7 @@
+.git
+.github
+.env
+node_modules
+test
+data/*.db
+data/*.db.tmp
